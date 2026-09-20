@@ -62,7 +62,14 @@ for i in Z.index:
 # Calculate statistics here
 # ------------------------------
 
+# =============================================================================
+# Task 3a: Calculate the number of cases of each diagnosis
+# =============================================================================
+cases_per_diagnosis = Z.sum()
 
+print("\n--- Task 3a: Number of Cases per Diagnosis ---")
+print(cases_per_diagnosis)
+print("---------------------------------------------\n")
 
 
 
