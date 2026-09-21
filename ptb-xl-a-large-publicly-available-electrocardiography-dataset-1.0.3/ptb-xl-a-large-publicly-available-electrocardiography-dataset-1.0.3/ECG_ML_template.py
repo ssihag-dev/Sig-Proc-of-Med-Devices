@@ -123,6 +123,116 @@ for col in Z.columns:
 
 print("---------------------------------------------\n")
 
+# Set plot style using standard matplotlib
+plt.style.use('ggplot')
+
+# =============================================================================
+# Task 3a: Number of cases per diagnosis
+# =============================================================================
+cases_per_diagnosis = Z.sum()
+
+print("\n--- Task 3a: Number of Cases per Diagnosis ---")
+print(cases_per_diagnosis)
+print("---------------------------------------------\n")
+
+plt.figure(figsize=(8, 4))
+bars = plt.bar(cases_per_diagnosis.index, cases_per_diagnosis.values, color='#2b5c8f')
+plt.title("Task 3a: Total Cases per Diagnosis Superclass")
+plt.xlabel("Diagnosis Class")
+plt.ylabel("Number of Cases")
+
+# Add numbers on top of bars
+for bar in bars:
+    yval = bar.get_height()
+    plt.text(bar.get_x() + bar.get_width()/2.0, yval + 100, int(yval), ha='center', va='bottom')
+
+plt.tight_layout()
+plt.show()
+
+# =============================================================================
+# Task 3b: Average and standard deviation of age at each diagnosis
+# =============================================================================
+print("--- Task 3b: Age Statistics per Diagnosis ---")
+age_means = []
+age_stds = []
+diagnoses = list(Z.columns)
+
+for col in diagnoses:
+    ages = Y.loc[Z[col] == 1, 'age']
+    m_age = ages.mean()
+    s_age = ages.std()
+    age_means.append(m_age)
+    age_stds.append(s_age)
+    print(f"Diagnosis: {col:<5} | Mean Age: {m_age:.2f} years | Std Dev: {s_age:.2f} years")
+
+print("---------------------------------------------\n")
+
+plt.figure(figsize=(8, 4))
+plt.bar(diagnoses, age_means, yerr=age_stds, capsize=5, color='#4682b4', edgecolor='black')
+plt.title("Task 3b: Mean Age and Standard Deviation by Diagnosis")
+plt.xlabel("Diagnosis Class")
+plt.ylabel("Age (Years)")
+plt.tight_layout()
+plt.show()
+
+# =============================================================================
+# Task 3c: Gender distribution per diagnosis (Men vs Women)
+# =============================================================================
+print("--- Task 3c: Gender Distribution per Diagnosis ---")
+gender_labels = {0: 'Male', 1: 'Female'}
+
+males_list = []
+females_list = []
+
+for col in diagnoses:
+    sex_counts = Y.loc[Z[col] == 1, 'sex'].map(gender_labels).value_counts()
+    m = sex_counts.get('Male', 0)
+    f = sex_counts.get('Female', 0)
+    males_list.append(m)
+    females_list.append(f)
+    print(f"Diagnosis: {col:<5} | Men: {m:<5} | Women: {f:<5}")
+
+print("---------------------------------------------\n")
+
+x = np.arange(len(diagnoses))
+width = 0.35
+
+plt.figure(figsize=(8, 4))
+plt.bar(x - width/2, males_list, width, label='Men (Male)', color='#2b5c8f')
+plt.bar(x + width/2, females_list, width, label='Women (Female)', color='#e07a5f')
+plt.xlabel("Diagnosis Class")
+plt.ylabel("Count")
+plt.title("Task 3c: Gender Breakdown per Diagnosis")
+plt.xticks(x, diagnoses)
+plt.legend()
+plt.tight_layout()
+plt.show()
+
+# =============================================================================
+# Task 3d: Additional Metadata Analysis (Weight by Diagnosis)
+# =============================================================================
+print("--- Task 3d: Weight Statistics per Diagnosis ---")
+weight_means = []
+weight_stds = []
+
+for col in diagnoses:
+    weights = Y.loc[Z[col] == 1, 'weight']
+    m_wt = weights.mean()
+    s_wt = weights.std()
+    weight_means.append(m_wt)
+    weight_stds.append(s_wt)
+    print(f"Diagnosis: {col:<5} | Mean Weight: {m_wt:.2f} kg | Std Dev: {s_wt:.2f} kg")
+
+print("---------------------------------------------\n")
+
+plt.figure(figsize=(8, 4))
+plt.bar(diagnoses, weight_means, yerr=weight_stds, capsize=5, color='#2a9d8f', edgecolor='black')
+plt.title("Task 3d: Mean Weight and Standard Deviation by Diagnosis")
+plt.xlabel("Diagnosis Class")
+plt.ylabel("Weight (kg)")
+plt.tight_layout()
+plt.show()
+
 # ------------------------------
 # Split data into train and test
 
@@ -197,7 +307,23 @@ all_predictions = predicted_classes_max | predicted_classes_thresh
 # Confusion matrix
 mlcm = multilabel_confusion_matrix(y_test, all_predictions)
 
+# =============================================================================
+# Task 4 Output: Multiclass ECG Classification Results
+# =============================================================================
+print("\n--- Task 4: Machine Learning Classification Results ---")
+print(f"Overall Test Set Evaluation Metrics: {accuracy_score}\n")
 
-
+for idx, cls in enumerate(classes):
+    print(f"=== Diagnosis Class: {cls} ===")
+    tn, fp, fn, tp = mlcm[idx].ravel()
+    
+    sensitivity = tp / (tp + fn) if (tp + fn) > 0 else 0
+    specificity = tn / (tn + fp) if (tn + fp) > 0 else 0
+    
+    print(f"True Positives:  {tp:<5} | False Positives: {fp}")
+    print(f"True Negatives:  {tn:<5} | False Negatives: {fn}")
+    print(f"Sensitivity (Recall): {sensitivity:.4f}")
+    print(f"Specificity:          {specificity:.4f}\n")
+print("-------------------------------------------------------\n")
 
 
