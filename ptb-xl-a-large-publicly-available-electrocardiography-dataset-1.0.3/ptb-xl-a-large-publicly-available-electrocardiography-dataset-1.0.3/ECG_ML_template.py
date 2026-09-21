@@ -71,6 +71,22 @@ print("\n--- Task 3a: Number of Cases per Diagnosis ---")
 print(cases_per_diagnosis)
 print("---------------------------------------------\n")
 
+# =============================================================================
+# Task 3b: Calculate average and standard deviation of age for each diagnosis
+# =============================================================================
+print("--- Task 3b: Age Statistics per Diagnosis ---")
+
+for col in Z.columns:
+    # Filter ages where the patient has the specific diagnosis (value == 1)
+    ages = Y.loc[Z[col] == 1, 'age']
+    
+    mean_age = ages.mean()
+    std_age = ages.std()
+    
+    print(f"Diagnosis: {col:<5} | Mean Age: {mean_age:.2f} years | Std Dev: {std_age:.2f} years")
+
+print("---------------------------------------------\n")
+
 
 
 
