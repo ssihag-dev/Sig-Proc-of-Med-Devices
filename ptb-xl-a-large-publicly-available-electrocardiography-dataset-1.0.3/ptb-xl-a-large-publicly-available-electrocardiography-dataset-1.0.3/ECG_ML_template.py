@@ -87,8 +87,41 @@ for col in Z.columns:
 
 print("---------------------------------------------\n")
 
+# =============================================================================
+# Task 3c: Calculate gender breakdown (men and women) for each diagnosis
+# =============================================================================
+print("--- Task 3c: Gender Distribution per Diagnosis ---")
 
+# Mapping sex values (In PTB-XL: 0 = Male, 1 = Female)
+gender_labels = {0: 'Male', 1: 'Female'}
 
+for col in Z.columns:
+    # Filter sex column where the patient has the specific diagnosis (value == 1)
+    sex_counts = Y.loc[Z[col] == 1, 'sex'].map(gender_labels).value_counts()
+    
+    males = sex_counts.get('Male', 0)
+    females = sex_counts.get('Female', 0)
+    
+    print(f"Diagnosis: {col:<5} | Men: {males:<5} | Women: {females:<5}")
+
+print("---------------------------------------------\n")
+
+# =============================================================================
+# Task 3d: Additional Metadata Analysis (Weight by Diagnosis)
+# Selected Feature: 'weight' (Patient weight in kg)
+# =============================================================================
+print("--- Task 3d: Weight Statistics per Diagnosis ---")
+
+for col in Z.columns:
+    # Filter weight where the patient has the specific diagnosis (value == 1)
+    weights = Y.loc[Z[col] == 1, 'weight']
+    
+    mean_weight = weights.mean()
+    std_weight = weights.std()
+    
+    print(f"Diagnosis: {col:<5} | Mean Weight: {mean_weight:.2f} kg | Std Dev: {std_weight:.2f} kg")
+
+print("---------------------------------------------\n")
 
 # ------------------------------
 # Split data into train and test
