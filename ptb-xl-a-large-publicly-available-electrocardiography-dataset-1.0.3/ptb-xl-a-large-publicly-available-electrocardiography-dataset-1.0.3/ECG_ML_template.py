@@ -1,3 +1,5 @@
+import os
+import random
 import pandas as pd
 import numpy as np
 import wfdb
@@ -7,6 +9,17 @@ from tensorflow import keras
 from tensorflow.keras.layers import Conv1D, MaxPooling1D, Flatten, Dense, Normalization
 import matplotlib.pyplot as plt
 from sklearn.metrics import multilabel_confusion_matrix
+import time
+
+# =============================================================================
+# RANDOM SEEDS FOR REPRODUCIBILITY
+# =============================================================================
+SEED = 42
+
+os.environ['PYTHONHASHSEED'] = str(SEED)
+random.seed(SEED)
+np.random.seed(SEED)
+tf.random.set_seed(SEED)
 
 # -------------------------
 # Setup: data formatting, loading, storage
@@ -20,7 +33,6 @@ def load_raw_data(df, sampling_rate, path):
     return data
 
 # You will need to change this to wherever you downloaded the data to
-import os
 path = os.path.dirname(os.path.abspath(__file__)) + '/'
 sampling_rate=100
 
@@ -225,11 +237,28 @@ for col in diagnoses:
 
 print("---------------------------------------------\n")
 
-plt.figure(figsize=(8, 4))
-plt.bar(diagnoses, weight_means, yerr=weight_stds, capsize=5, color='#2a9d8f', edgecolor='black')
-plt.title("Task 3d: Mean Weight and Standard Deviation by Diagnosis")
+plt.figure(figsize=(8, 5))
+
+# Plot bars without standard deviation error bars if you want to emphasize ONLY mean differences, 
+# or keep yerr=weight_stds if error bars are required.
+bars = plt.bar(diagnoses, weight_means, capsize=5, color='#2a9d8f', edgecolor='black')
+
+plt.title("Task 3d: Mean Weight by Diagnosis (Zoomed Y-Axis)")
 plt.xlabel("Diagnosis Class")
 plt.ylabel("Weight (kg)")
+
+# -----------------------------------------------------------------------------
+# Adjust Y-axis limits to zoom in on the differences between means
+# -----------------------------------------------------------------------------
+min_val = min(weight_means)
+max_val = max(weight_means)
+plt.ylim(min_val - 2, max_val + 2)  # Adjust range around min and max mean weights
+
+# Add numerical values on top of each bar for extra clarity
+for bar in bars:
+    yval = bar.get_height()
+    plt.text(bar.get_x() + bar.get_width()/2.0, yval + 0.2, f'{yval:.2f} kg', ha='center', va='bottom', fontsize=9)
+
 plt.tight_layout()
 plt.show()
 
@@ -240,15 +269,15 @@ plt.show()
 test_fold_max = 1 
 
 # Include metadata of your choice; comment if not using
-meta_data = np.array([Y.weight]) # fill in your choice of metadata here; you can copy/paste more copies below to add more variables
-meta_data = np.repeat(meta_data, 1000, axis = 0)
-meta_data = meta_data.T
-X = np.dstack((X,meta_data))
+#meta_data = np.array([Y.weight]) # fill in your choice of metadata here; you can copy/paste more copies below to add more variables
+#meta_data = np.repeat(meta_data, 1000, axis = 0)
+#meta_data = meta_data.T
+#X = np.dstack((X,meta_data))
 # Remove NaN and assign value = 0
-X = np.nan_to_num(X) 
+#X = np.nan_to_num(X) 
 # Normalize ECG data and metadata (otherwise orders of magnitude difference in size)
-normalize_layer = Normalization(axis=-1)
-normalize_layer.adapt(X)
+#normalize_layer = Normalization(axis=-1)
+#normalize_layer.adapt(X)
 
 # Training data
 X_train = X[np.where(Y.strat_fold <= test_fold_max)]
@@ -267,22 +296,54 @@ eval_dataset = tf.data.Dataset.from_tensor_slices((X_test, y_test)).batch(1)
 # Create a model with three layers: 1D CNN; 1D CNN; Dense
 model = keras.Sequential([
  #   normalize_layer, # comment this line out if no metadata
-    Conv1D(32, 5, activation='relu'),
+    Conv1D(
+        32, 5, 
+        activation='relu', 
+        kernel_initializer=tf.keras.initializers.GlorotUniform(seed=SEED)
+        ),
     MaxPooling1D(2),   
-    Conv1D(64, 3, activation='relu'),
+    Conv1D(
+        64, 3, 
+        activation='relu', 
+        kernel_initializer=tf.keras.initializers.GlorotUniform(seed=SEED)
+    ),
     MaxPooling1D(2),
     # Data needs to be "flattened" before running through a dense NN
     Flatten(),               
     # Final layer needs to match the shape of the output. 
     # Sigmoid activation is for binary (Y/N) outputs
-    Dense(Z.shape[-1], activation="sigmoid")               
-])
+    Dense(
+        Z.shape[-1], 
+        activation="sigmoid", 
+        kernel_initializer=tf.keras.initializers.GlorotUniform(seed=SEED)
+    )                
+])              
 
 # Tell the model what to optimize for
 model.compile(optimizer='adam', loss='binary_crossentropy', metrics=['binary_accuracy', 'Precision', 'Recall'])
 
+# ------------------------------
+# Record training start time
+start_time = time.time()
+print(f"--- Model Training Started at: {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(start_time))} ---")
+
 # Run
-model.fit(dataset, epochs=1)
+epochs_count = 10  
+
+# Run model training using the variable
+model.fit(dataset, epochs=epochs_count)
+
+# Save the trained weights dynamically
+weights_filename = f"ecg_weights_fold{test_fold_max}_ep{epochs_count}.weights.h5"
+
+model.save_weights(path + weights_filename)
+print(f"--> Saved weights for this condition to: {path + weights_filename}")
+
+# Record training end time & compute total duration
+end_time = time.time()
+training_duration = end_time - start_time
+print(f"\n--- Model Training Finished at: {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(end_time))} ---")
+print(f"Total Model Training Time: {training_duration:.2f} seconds ({training_duration / 60:.2f} minutes)\n")
 
 # Report out metrics from model.compile; binary_accuracy is raw overall accuracy
 accuracy_score = model.evaluate(eval_dataset, return_dict=True)
@@ -306,24 +367,7 @@ all_predictions = predicted_classes_max | predicted_classes_thresh
 
 # Confusion matrix
 mlcm = multilabel_confusion_matrix(y_test, all_predictions)
+print (mlcm)
 
-# =============================================================================
-# Task 4 Output: Multiclass ECG Classification Results
-# =============================================================================
-print("\n--- Task 4: Machine Learning Classification Results ---")
-print(f"Overall Test Set Evaluation Metrics: {accuracy_score}\n")
-
-for idx, cls in enumerate(classes):
-    print(f"=== Diagnosis Class: {cls} ===")
-    tn, fp, fn, tp = mlcm[idx].ravel()
-    
-    sensitivity = tp / (tp + fn) if (tp + fn) > 0 else 0
-    specificity = tn / (tn + fp) if (tn + fp) > 0 else 0
-    
-    print(f"True Positives:  {tp:<5} | False Positives: {fp}")
-    print(f"True Negatives:  {tn:<5} | False Negatives: {fn}")
-    print(f"Sensitivity (Recall): {sensitivity:.4f}")
-    print(f"Specificity:          {specificity:.4f}\n")
-print("-------------------------------------------------------\n")
 
 
